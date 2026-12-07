@@ -1,0 +1,4 @@
+# Unix line endings everywhere: setup.sh and the containers run on Linux, even when the repo is edited on Windows.
+* text=auto eol=lf
+*.woff2 binary
+*.png binary

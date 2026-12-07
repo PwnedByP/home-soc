@@ -1,0 +1,5 @@
+# Your settings: the box's address, and later the tools' secrets
+.env
+# Local data, if a tool is ever run outside Docker
+data/
+node_modules/
