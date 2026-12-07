@@ -1,0 +1,40 @@
+# Home SOC. Set up with ./setup.sh, then start with: docker compose up -d
+#
+# Only the front door faces your network. Each tool is opened through it, on its own port:
+#   8080 the front door (sign in here)   8081 DNS filter   8082 network watcher   8083 SOC assistant
+# The tools themselves are joined in later releases; until then their cards say they aren't answering.
+name: home-soc
+
+services:
+  frontdoor:
+    build: ./frontdoor
+    image: home-soc/frontdoor:local
+    restart: unless-stopped
+    environment:
+      HOMESOC_PUBLIC_URL: ${HOMESOC_PUBLIC_URL:-http://localhost:8080}
+      HOMESOC_SECURE_COOKIES: ${HOMESOC_SECURE_COOKIES:-0}
+      HOMESOC_TRUST_PROXY: ${HOMESOC_TRUST_PROXY:-0}
+      TZ: ${TZ:-UTC}
+    ports:
+      - "${HOMESOC_BIND:-0.0.0.0}:${HOMESOC_PORT:-8080}:8080"
+      - "${HOMESOC_BIND:-0.0.0.0}:8081:8081"
+      - "${HOMESOC_BIND:-0.0.0.0}:8082:8082"
+      - "${HOMESOC_BIND:-0.0.0.0}:8083:8083"
+    volumes:
+      # People (password hashes only) and the secret that signs sign-in cookies.
+      - frontdoor-data:/app/data
+    networks: [soc]
+    # The front door needs to write nothing but its data volume.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+networks:
+  soc: {}
+
+volumes:
+  frontdoor-data: {}
