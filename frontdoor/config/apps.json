@@ -1,0 +1,35 @@
+{
+  "site": {
+    "name": "Home SOC",
+    "publicUrl": "http://localhost:8080",
+    "statusIntervalSeconds": 30,
+    "statusTimeoutMs": 5000
+  },
+  "groups": [
+    { "id": "protect", "name": "Protect" },
+    { "id": "watch", "name": "Watch" }
+  ],
+  "apps": [
+    {
+      "id": "dns",
+      "name": "DNS filter",
+      "group": "protect",
+      "description": "AdGuard Home: blocks ads, trackers and known-bad domains for every device that uses this box for DNS.",
+      "gate": { "listen": 8081, "upstream": "http://adguard:80" }
+    },
+    {
+      "id": "watcher",
+      "name": "Network watcher",
+      "group": "watch",
+      "description": "Scans your own network on a schedule and tells you what changed: a new device, a new open port.",
+      "gate": { "listen": 8082, "upstream": "http://watcher:8000" }
+    },
+    {
+      "id": "soc",
+      "name": "SOC assistant",
+      "group": "watch",
+      "description": "Reads what the other tools see, plus logs you give it, and explains in plain words what matters.",
+      "gate": { "listen": 8083, "upstream": "http://soc:8000" }
+    }
+  ]
+}

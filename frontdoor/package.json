@@ -1,0 +1,17 @@
+{
+  "name": "home-soc-frontdoor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Home SOC front door: one sign-in page that opens the bundle's tools.",
+  "license": "MIT",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test",
+    "user": "node scripts/user.js"
+  }
+}

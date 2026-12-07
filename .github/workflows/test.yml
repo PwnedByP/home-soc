@@ -1,0 +1,40 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  frontdoor:
+    name: Front door tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontdoor
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24 # the version in frontdoor/Dockerfile
+      # No dependencies to install: the front door uses only Node's own modules
+      - run: npm test
+
+  bundle:
+    name: Compose file, setup script and image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash -n setup.sh
+      - run: docker compose config --quiet
+      # The real thing, with no questions: set up, start, and check the sign-in page answers.
+      - run: ./setup.sh --yes --admin ci --public-url http://localhost:8080
+      - run: docker compose up -d --wait
+      - run: curl -fsS http://localhost:8080/signin | grep -q 'Sign in to continue'
+      - if: always()
+        run: docker compose logs --no-color
