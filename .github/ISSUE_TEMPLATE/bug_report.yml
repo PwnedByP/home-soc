@@ -1,0 +1,37 @@
+name: Something doesn't work
+description: Setup fails, a tool won't start, an incident is wrong or missing.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Found a security hole? Please don't post it here: use **Report a vulnerability** on the Security tab.
+
+        Never paste your `.env`, passwords, or logs with your own addresses and usernames in them. Replace those with
+        made-up ones (like 192.168.1.50 or `sam`).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Home SOC version
+      description: The release tag, or the commit (`git log --oneline -1`).
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Machine
+      description: For example "Raspberry Pi 5, Raspberry Pi OS 64-bit" or "mini PC, Ubuntu 24.04". And `docker compose version`.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The output of `./setup.sh`, or `docker compose logs <tool>` for the tool in question, with your own details replaced.
+      render: text
