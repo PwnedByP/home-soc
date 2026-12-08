@@ -60,7 +60,8 @@ set_env() {
 }
 
 get_env() {
-  awk -v key="$1" 'index($0, key "=") == 1 { print substr($0, length(key) + 2); exit }' .env
+  # A .env saved by a Windows editor ends its lines in \r; drop it, or an empty setting looks set.
+  awk -v key="$1" 'index($0, key "=") == 1 { value = substr($0, length(key) + 2); sub(/\r$/, "", value); print value; exit }' .env
 }
 
 # What listens on a port, if `ss` can tell. $1 = port, $2 = "t" (TCP) or "tu" (TCP and UDP).
@@ -122,13 +123,19 @@ fi
 # Ports. When Home SOC is already running, its own ports are of course taken.
 running="$(docker compose ps --status running -q frontdoor 2>/dev/null || true)"
 if [ -z "$running" ]; then
-  front_port=8080
-  [ -f .env ] && front_port="$(get_env HOMESOC_PORT)"
-  for port in "${front_port:-8080}" 8081 8082 8083; do
+  front_port='' dns_filter_port='' watcher_port='' soc_port=''
+  if [ -f .env ]; then
+    front_port="$(get_env HOMESOC_PORT)"
+    dns_filter_port="$(get_env HOMESOC_DNS_FILTER_PORT)"
+    watcher_port="$(get_env HOMESOC_WATCHER_PORT)"
+    soc_port="$(get_env HOMESOC_SOC_PORT)"
+  fi
+  ports="${front_port:-8080} ${dns_filter_port:-8081} ${watcher_port:-8082} ${soc_port:-8083}"
+  for port in $ports; do
     holder="$(listening "$port" t)"
-    [ -z "$holder" ] || stop "Port $port is already in use on this box. Free it, or for the front door pick another HOMESOC_PORT in .env."
+    [ -z "$holder" ] || stop "Port $port is already in use on this box. Free it, or pick other ports in .env (HOMESOC_PORT, HOMESOC_DNS_FILTER_PORT, HOMESOC_WATCHER_PORT, HOMESOC_SOC_PORT)."
   done
-  ok "ports ${front_port:-8080} and 8081-8083 are free"
+  ok "ports ${ports// /, } are free"
 fi
 
 echo
@@ -144,6 +151,7 @@ else
   ok "keeping the .env you already have"
   # A newer release may bring new settings: add the ones this .env doesn't have yet, with their defaults.
   while IFS= read -r line; do
+    line="${line%$'\r'}"
     case "$line" in '' | '#'*) continue ;; esac
     key="${line%%=*}"
     if ! grep -q "^${key}=" .env; then
@@ -190,7 +198,7 @@ else
   elif [ -z "$others" ] || { [ "$dns_bind" != "0.0.0.0" ] && ! printf '%s\n' "$holders" | grep -q -x -E "${dns_bind//./\\.}|0\.0\.0\.0|::"; }; then
     ok "port $dns_port is free on $dns_bind for the DNS filter"
   else
-    stop "Port $dns_port (DNS) is already in use on $(printf '%s' "$holders" | tr '\n' ' ')- another DNS server (Pi-hole, dnsmasq, bind?). Stop it, or try Home SOC beside it with HOMESOC_DNS_PORT=5353 in .env."
+    stop "Port $dns_port (DNS) is already in use on $(printf '%s' "$holders" | tr '\n' ' ')- another DNS server (Pi-hole, dnsmasq, bind?). Stop it, or try Home SOC beside it with HOMESOC_DNS_PORT=5300 in .env."
   fi
 fi
 

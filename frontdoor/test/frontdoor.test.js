@@ -96,6 +96,15 @@ test('config: gated tools open on the front door address with their own port, an
   assert.equal(moved.site.publicUrl, 'http://192.168.1.20:8080');
   assert.equal(moved.apps[0].url, 'http://192.168.1.20:8081/');
 
+  // A tool published on another port (HOMESOC_SOC_PORT and friends): the link follows; the gate still listens inside on its own.
+  const published = { site: { publicUrl: 'http://box:8460' }, groups: [{ id: 'g' }], apps: [{ id: 'a', group: 'g', gate: { listen: 8083, upstream: 'http://a:80', publicPortEnv: 'HOMESOC_SOC_PORT' } }] };
+  const spare = normaliseApps(published, { HOMESOC_SOC_PORT: '8463' });
+  assert.equal(spare.apps[0].url, 'http://box:8463/');
+  assert.equal(spare.apps[0].gate.listen, 8083);
+  assert.equal(normaliseApps(published, NO_ENV).apps[0].url, 'http://box:8083/');
+  assert.throws(() => normaliseApps(published, { HOMESOC_SOC_PORT: 'eighty' }), /HOMESOC_SOC_PORT in \.env must be a port number/);
+  assert.throws(() => normaliseApps({ ...published, apps: [{ ...published.apps[0], gate: { ...published.apps[0].gate, publicPortEnv: '../x' } }] }, NO_ENV), /publicPortEnv/);
+
   assert.throws(() => normaliseApps({ groups: [{ id: 'g' }], apps: [{ id: 'a', group: 'g', gate: { listen: 80, upstream: 'http://x' } }] }, NO_ENV), /gate port/);
   assert.throws(() => normaliseApps({ groups: [{ id: 'g' }], apps: [{ id: 'a', group: 'g', gate: { listen: 9000, upstream: 'http://x', keyEnv: '../x' } }] }, NO_ENV), /keyEnv/);
   assert.throws(

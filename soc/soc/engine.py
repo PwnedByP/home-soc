@@ -76,7 +76,7 @@ class Config:
             notify_min=notify_min if notify_min in SEVERITY else 'medium',
             ntfy_url=env.get('SOC_NTFY_URL', '').strip(), ntfy_token=env.get('SOC_NTFY_TOKEN', '').strip(),
             webhook_url=env.get('SOC_WEBHOOK_URL', '').strip(),
-            public_url=tool_url(env.get('HOMESOC_PUBLIC_URL', ''), 8083))
+            public_url=tool_url(env.get('HOMESOC_PUBLIC_URL', ''), _int(env, 'HOMESOC_SOC_PORT', 8083, 1, 65535)))
 
 
 class Engine:

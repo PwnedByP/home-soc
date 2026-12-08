@@ -145,12 +145,16 @@ Only these face your network:
 | Port | What |
 |---|---|
 | 53 (TCP and UDP) | DNS. Set where it answers with `HOMESOC_DNS_BIND` in `.env`. |
-| 8080 | The front door. Change it with `HOMESOC_PORT` in `.env`. |
-| 8081 | DNS filter's admin page, through the front door. |
-| 8082 | Network watcher, through the front door. |
-| 8083 | SOC assistant, through the front door. |
+| 8080 | The front door (`HOMESOC_PORT`). |
+| 8081 | DNS filter's admin page, through the front door (`HOMESOC_DNS_FILTER_PORT`). |
+| 8082 | Network watcher, through the front door (`HOMESOC_WATCHER_PORT`). |
+| 8083 | SOC assistant, through the front door (`HOMESOC_SOC_PORT`). |
 
 Every tool is reached through the front door's sign-in, never directly.
+
+**Ports already taken?** Before the first `./setup.sh`, copy `.env.example` to `.env` and change the ports
+there; `setup.sh` checks them and keeps the rest of your `.env`. If you change `HOMESOC_PORT` later, change the
+port in `HOMESOC_PUBLIC_URL` too.
 
 ## People
 

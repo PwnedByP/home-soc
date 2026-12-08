@@ -15,21 +15,21 @@
       "name": "DNS filter",
       "group": "protect",
       "description": "AdGuard Home: blocks ads, trackers and known-bad domains for every device that uses this box for DNS.",
-      "gate": { "listen": 8081, "upstream": "http://adguard:80", "basicAuthEnv": "ADGUARD_GATE_AUTH" }
+      "gate": { "listen": 8081, "upstream": "http://adguard:80", "basicAuthEnv": "ADGUARD_GATE_AUTH", "publicPortEnv": "HOMESOC_DNS_FILTER_PORT" }
     },
     {
       "id": "watcher",
       "name": "Network watcher",
       "group": "watch",
       "description": "Scans your own network on a schedule and tells you what changed: a new device, a new open port.",
-      "gate": { "listen": 8082, "upstream": "http://watcher:8000", "keyEnv": "WATCHER_GATE_KEY" }
+      "gate": { "listen": 8082, "upstream": "http://watcher:8000", "keyEnv": "WATCHER_GATE_KEY", "publicPortEnv": "HOMESOC_WATCHER_PORT" }
     },
     {
       "id": "soc",
       "name": "SOC assistant",
       "group": "watch",
       "description": "Reads what the other tools see, plus logs you give it, and explains in plain words what matters.",
-      "gate": { "listen": 8083, "upstream": "http://soc:8000", "keyEnv": "SOC_GATE_KEY" }
+      "gate": { "listen": 8083, "upstream": "http://soc:8000", "keyEnv": "SOC_GATE_KEY", "publicPortEnv": "HOMESOC_SOC_PORT" }
     }
   ]
 }
