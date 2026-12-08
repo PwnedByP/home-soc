@@ -2,15 +2,14 @@
 
 A small security operations centre for your home network, in one `docker compose up`.
 
-> **Work in progress.** The front door, the DNS filter and the network watcher work. The SOC assistant comes
-> next; until then its card on the front door says it isn't answering.
+> **Work in progress.** All four tools work; the first tagged release comes next.
 
 | Tool | What it does | Status |
 |---|---|---|
 | **Front door** | One sign-in page that opens everything else. | ✅ works |
 | **DNS filter** | AdGuard Home: blocks ads, trackers, malware and phishing domains for the whole house. | ✅ works |
 | **Network watcher** | Scans your own network every night and tells you what changed: a new device, a newly open port. | ✅ works |
-| **SOC assistant** | Reads what the others see, plus logs you give it, and explains what matters, mapped to MITRE ATT&CK. | planned |
+| **SOC assistant** | Reads what the others see, plus logs you give it, and explains what matters, mapped to MITRE ATT&CK. | ✅ works |
 
 ## What you need
 
@@ -63,6 +62,82 @@ permission to scan.**
   **Network watcher** on the front door to see them, acknowledge them once you know what they are, or scan now.
 - Scans are plain TCP connections (`nmap -sT`): the watcher runs as an ordinary user with no extra rights.
 
+## The SOC assistant
+
+Every minute the SOC assistant reads what the other tools saw, plus any logs you give it, and turns what
+matters into **incidents**. Open **SOC assistant** on the front door to see them, acknowledge them, or mark
+them as false positives. Each incident shows what the rules found, the evidence lines, and the
+[MITRE ATT&CK](https://attack.mitre.org/) techniques it matches.
+
+What it looks for:
+
+| Seen | Incident | ATT&CK |
+|---|---|---|
+| Many failed sign-ins from one address (SSH, Windows, the front door): 10 in 60 seconds by default | Brute force, or password spraying when it tries many usernames; high if a sign-in then succeeds | T1110.001, T1110.003, T1078 |
+| A device asked for a domain on a phishing or malware blocklist | Phishing or malware site blocked | T1566.002, T1105 |
+| A device suddenly makes far more DNS queries than usual, or looks up many domains under rare top-level domains | Unusual DNS | T1071.004 |
+| The watcher found a new device, or a newly open port (remote-access ports such as SSH, RDP and VNC rank higher) | New device or port | T1200, T1021, T1133 |
+| A new Windows account, an account added to Administrators, the Security log cleared | Windows change | T1136.001, T1098, T1070.001 |
+| An alert from another tool, with its own technique IDs | Alert | as given |
+
+The same thing seen again within a day adds to the open incident instead of making a new one.
+
+### Give it logs
+
+Drop files in the `soc-inbox` folder next to `compose.yaml`, or upload one with **Add a log file** on the
+SOC assistant's page (20 MB at most). It reads:
+
+- **Linux `auth.log`** (or `secure`): failed and accepted SSH sign-ins. Files that keep growing are read as
+  they grow, so you can copy or sync a server's log into `soc-inbox` and leave it there.
+- **The Windows Security log**, exported as JSON. In an administrator PowerShell on the Windows machine:
+
+  ```powershell
+  Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4624,4625,4720,4728,4732,4756,1102; StartTime=(Get-Date).AddDays(-7)} |
+    Select-Object TimeCreated, Id, MachineName, Message | ConvertTo-Json | Out-File security.json
+  ```
+
+- **Alerts from any other tool** (an IDS, a SIEM), as a JSON array, one JSON object, or one object per line:
+
+  ```json
+  {"time": "2026-12-08T09:15:00Z", "title": "Port scan detected", "severity": "medium",
+   "src_ip": "192.0.2.77", "host": "nas", "techniques": ["T1046"]}
+  ```
+
+  Only `title` is required. `severity` is low, medium or high; `techniques` keeps only well-formed IDs.
+
+Each file is read once; a log that grows is read from where it left off.
+
+### Add a model (optional)
+
+Without a model the SOC assistant still finds and maps incidents. With one, each incident also gets a short
+explanation and next steps, and the model picks the technique that fits best. Any server that speaks the
+OpenAI chat API works. `setup.sh` asks for one the first time; or set it in `.env`:
+
+```sh
+# Ollama on the same machine (ollama pull qwen2.5:3b first)
+SOC_LLM_URL=http://host.docker.internal:11434/v1
+SOC_LLM_MODEL=qwen2.5:3b
+# LM Studio on the same machine: start its server, then
+SOC_LLM_URL=http://host.docker.internal:1234/v1
+SOC_LLM_MODEL=<the loaded model>
+```
+
+Then `docker compose up -d`, and check it with `docker compose run --rm soc python -m soc check-model`.
+Ollama on Linux listens only on 127.0.0.1 by default; to let containers reach it, set
+`OLLAMA_HOST=0.0.0.0` for its service and keep port 11434 closed to the rest of the network.
+
+**A model on the internet** (with `SOC_LLM_KEY`) works too, but then the evidence of every incident (addresses,
+usernames, domains) leaves your house. The SOC assistant's page warns you while one is set. Log contents are
+treated as data: the model is told never to follow instructions inside them, and its answer can only pick
+techniques from the rules' own list.
+
+### Notifications (optional)
+
+To hear about incidents on your phone, set `SOC_NTFY_URL` to an [ntfy](https://ntfy.sh/) topic
+(`https://ntfy.sh/<a long random topic>`, or your own ntfy server, with `SOC_NTFY_TOKEN` if it needs one),
+or `SOC_WEBHOOK_URL` to anything that takes a JSON POST. `SOC_NOTIFY_MIN` sets the lowest severity sent
+(default `medium`). Only the title, severity and a link go out, never the evidence.
+
 ## Ports
 
 Only these face your network:
@@ -103,3 +178,7 @@ the internet.
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+The SOC assistant bundles technique names from [MITRE ATT&CK®](https://attack.mitre.org/), © The MITRE
+Corporation, used under its [terms of use](https://attack.mitre.org/resources/legal-and-branding/terms-of-use/).
+ATT&CK® is a registered trademark of The MITRE Corporation.

@@ -153,6 +153,11 @@ class Store:
             return self._all('SELECT * FROM findings WHERE status=? ORDER BY id DESC LIMIT ?', (status, limit))
         return self._all('SELECT * FROM findings ORDER BY id DESC LIMIT ?', (limit,))
 
+    def findings_after(self, after_id: int, limit=500):
+        """Findings newer than after_id, oldest first: what the SOC assistant hasn't seen yet."""
+        return self._all('SELECT id, kind, ip, port, proto, detail, created_at, status FROM findings WHERE id > ? ORDER BY id LIMIT ?',
+                         (after_id, limit))
+
     def acknowledge(self, finding_id: int, by: str, now: float | None = None) -> bool:
         with self._lock:
             cursor = self._db.execute("UPDATE findings SET status='acknowledged', acked_at=?, acked_by=? WHERE id=? AND status='open'",

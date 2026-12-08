@@ -1,0 +1,24 @@
+{
+  "_about": "MITRE ATT&CK Enterprise techniques the SOC assistant's rules can propose (names as of ATT&CK v17). MITRE ATT&CK is a registered trademark of The MITRE Corporation; the technique names and IDs are used under its terms of use: https://attack.mitre.org/resources/legal-and-branding/terms-of-use/",
+  "techniques": {
+    "T1021.001": { "name": "Remote Services: Remote Desktop Protocol", "tactics": ["Lateral Movement"] },
+    "T1021.004": { "name": "Remote Services: SSH", "tactics": ["Lateral Movement"] },
+    "T1021.005": { "name": "Remote Services: VNC", "tactics": ["Lateral Movement"] },
+    "T1046": { "name": "Network Service Discovery", "tactics": ["Discovery"] },
+    "T1070.001": { "name": "Indicator Removal: Clear Windows Event Logs", "tactics": ["Defense Evasion"] },
+    "T1071.001": { "name": "Application Layer Protocol: Web Protocols", "tactics": ["Command and Control"] },
+    "T1071.004": { "name": "Application Layer Protocol: DNS", "tactics": ["Command and Control"] },
+    "T1078": { "name": "Valid Accounts", "tactics": ["Defense Evasion", "Persistence", "Privilege Escalation", "Initial Access"] },
+    "T1098": { "name": "Account Manipulation", "tactics": ["Persistence", "Privilege Escalation"] },
+    "T1105": { "name": "Ingress Tool Transfer", "tactics": ["Command and Control"] },
+    "T1110": { "name": "Brute Force", "tactics": ["Credential Access"] },
+    "T1110.001": { "name": "Brute Force: Password Guessing", "tactics": ["Credential Access"] },
+    "T1110.003": { "name": "Brute Force: Password Spraying", "tactics": ["Credential Access"] },
+    "T1133": { "name": "External Remote Services", "tactics": ["Persistence", "Initial Access"] },
+    "T1136.001": { "name": "Create Account: Local Account", "tactics": ["Persistence"] },
+    "T1200": { "name": "Hardware Additions", "tactics": ["Initial Access"] },
+    "T1204.001": { "name": "User Execution: Malicious Link", "tactics": ["Execution"] },
+    "T1566.002": { "name": "Phishing: Spearphishing Link", "tactics": ["Initial Access"] },
+    "T1568.002": { "name": "Dynamic Resolution: Domain Generation Algorithms", "tactics": ["Command and Control"] }
+  }
+}

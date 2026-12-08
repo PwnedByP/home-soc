@@ -4,7 +4,8 @@ FROM node:24-alpine
 ENV NODE_ENV=production \
     PORT=8080 \
     HOMESOC_CONFIG_DIR=/app/config \
-    HOMESOC_DATA_DIR=/app/data
+    HOMESOC_DATA_DIR=/app/data \
+    HOMESOC_EVENTS_FILE=/app/events/frontdoor.jsonl
 
 WORKDIR /app
 COPY package.json server.js ./
@@ -14,7 +15,8 @@ COPY public ./public
 COPY config ./config
 
 # People and the session secret live in /app/data, a volume, so they survive rebuilds.
-RUN mkdir -p /app/data && chown -R node:node /app/data
+# Failed sign-ins go to /app/events, a volume the SOC assistant reads (and only that).
+RUN mkdir -p /app/data /app/events && chown -R node:node /app/data /app/events
 USER node
 
 EXPOSE 8080 8081 8082 8083

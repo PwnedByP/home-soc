@@ -167,7 +167,8 @@ test('the site: signed-out visitors reach only the sign-in page; people see only
       { username: 'guest', name: 'Guest', apps: ['watcher'], password },
     ],
   });
-  const { server } = createApp({ config, users: () => users, secret: 'k'.repeat(40), monitor: upMonitor, env: NO_ENV });
+  const eventsFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'homesoc-events-')), 'events', 'frontdoor.jsonl');
+  const { server } = createApp({ config, users: () => users, secret: 'k'.repeat(40), monitor: upMonitor, env: { HOMESOC_EVENTS_FILE: eventsFile } });
   await listen(server);
   t.after(() => closeAll([server]));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -189,6 +190,11 @@ test('the site: signed-out visitors reach only the sign-in page; people see only
   const wrong = await signIn('owner', 'nope');
   assert.equal(wrong.status, 401);
   assert.match(await wrong.text(), /That username or password isn&#39;t right\./);
+  // The failure is one event for the SOC assistant: who was tried and from where, never the password.
+  const [event, ...more] = fs.readFileSync(eventsFile, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  assert.deepEqual(more, []);
+  assert.deepEqual({ kind: event.kind, user: event.user, ip: event.ip }, { kind: 'signin-failed', user: 'owner', ip: '127.0.0.1' });
+  assert.doesNotMatch(JSON.stringify(event), /nope/);
   assert.equal((await signIn('', '')).status, 400);
 
   const ok = await signIn('owner', 'a long test password');

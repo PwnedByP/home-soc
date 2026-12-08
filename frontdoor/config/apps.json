@@ -29,7 +29,7 @@
       "name": "SOC assistant",
       "group": "watch",
       "description": "Reads what the other tools see, plus logs you give it, and explains in plain words what matters.",
-      "gate": { "listen": 8083, "upstream": "http://soc:8000" }
+      "gate": { "listen": 8083, "upstream": "http://soc:8000", "keyEnv": "SOC_GATE_KEY" }
     }
   ]
 }

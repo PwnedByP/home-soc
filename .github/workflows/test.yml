@@ -39,13 +39,29 @@ jobs:
       # No dependencies to install: the watcher uses only Python's own modules (and nmap, faked here)
       - run: python -m unittest discover -s tests -t . -v
 
+  soc:
+    name: SOC assistant tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: soc
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13" # the version in soc/Dockerfile
+      # No dependencies to install: the SOC assistant uses only Python's own modules (the model is faked here)
+      - run: python -m unittest discover -s tests -t . -v
+
   bundle:
     name: Compose file, setup script and image
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - run: bash -n setup.sh && bash -n watcher/tests/lab.sh
+      - run: bash -n setup.sh && bash -n watcher/tests/lab.sh && bash -n soc/tests/lab.sh
+      - run: docker compose -f compose.yaml -f soc/tests/compose.lab.yaml config --quiet
       - run: docker compose config --quiet && docker compose -f compose.yaml -f watcher/tests/compose.lab.yaml config --quiet
       # The real thing, with no questions. The runner's systemd-resolved holds 127.0.0.53:53, so this also
       # checks that setup.sh moves the DNS filter onto the runner's own address instead of failing.
@@ -79,5 +95,8 @@ jobs:
       - name: The watcher finds a new device and a new port on a lab network
         run: |
           bash watcher/tests/lab.sh ci "$(sed -n 's/^Password (shown only this once.*): //p' setup.log)"
+      - name: The SOC assistant turns a brute force, a phishing domain and front door failures into incidents
+        run: |
+          bash soc/tests/lab.sh ci "$(sed -n 's/^Password (shown only this once.*): //p' setup.log)"
       - if: always()
         run: docker compose logs --no-color

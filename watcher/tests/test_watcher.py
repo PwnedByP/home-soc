@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import http.client
+import json
 import os
 import tempfile
 import threading
@@ -244,6 +245,18 @@ class WebTests(unittest.TestCase):
         self.assertEqual((response.status, response.getheader('Location')), (303, '/'))
         [acked] = self.store.findings('acknowledged')
         self.assertEqual(acked['acked_by'], 'Sam <b>')
+
+    def test_findings_api_for_the_soc(self):
+        self.watcher.scan('test')
+        self.net.hosts['192.168.1.6'] = [(80, 'http')]
+        self.watcher.scan('test')
+        self.assertEqual(self.request('GET', '/api/findings?after=0')[0].status, 403)
+        response, body = self.request('GET', '/api/findings?after=0', {'x-homesoc-gate-key': 'secret-key', 'x-homesoc-user': 'soc'})
+        self.assertEqual(response.getheader('Content-Type'), 'application/json')
+        [row] = json.loads(body)['findings']
+        self.assertEqual((row['kind'], row['ip']), ('new-device', '192.168.1.6'))
+        _, body = self.request('GET', f'/api/findings?after={row["id"]}', {'x-homesoc-gate-key': 'secret-key', 'x-homesoc-user': 'soc'})
+        self.assertEqual(json.loads(body)['findings'], [])
 
     def test_no_gate_key_configured_refuses_everyone(self):
         open_watcher = Watcher(self.store, Config(gate_key=''), scope.parse('192.168.1.0/24'), run=self.net, clients=lambda *a: {})
