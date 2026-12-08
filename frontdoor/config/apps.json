@@ -22,7 +22,7 @@
       "name": "Network watcher",
       "group": "watch",
       "description": "Scans your own network on a schedule and tells you what changed: a new device, a new open port.",
-      "gate": { "listen": 8082, "upstream": "http://watcher:8000" }
+      "gate": { "listen": 8082, "upstream": "http://watcher:8000", "keyEnv": "WATCHER_GATE_KEY" }
     },
     {
       "id": "soc",

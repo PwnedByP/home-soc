@@ -3,3 +3,4 @@
 # Local data, if a tool is ever run outside Docker
 data/
 node_modules/
+__pycache__/

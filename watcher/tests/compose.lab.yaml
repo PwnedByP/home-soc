@@ -1,0 +1,20 @@
+# For tests only: joins the watcher to a throwaway lab network (homesoc-lab, 10.99.0.0/24) that
+# watcher/tests/lab.sh creates, so the watcher is tested against test containers, never a real network.
+services:
+  watcher:
+    environment:
+      WATCHER_SCOPE: 10.99.0.0/28
+      # The lab network's gateway is the Docker host itself: leave it out.
+      WATCHER_EXCLUDE: 10.99.0.1
+      # The test runs its scans itself.
+      WATCHER_FIRST_SCAN_DELAY: "86400"
+    networks:
+      soc: {}
+      lab:
+        # Outside the scope, so the watcher doesn't find itself.
+        ipv4_address: 10.99.0.100
+
+networks:
+  lab:
+    name: homesoc-lab
+    external: true

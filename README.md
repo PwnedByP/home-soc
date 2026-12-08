@@ -2,14 +2,14 @@
 
 A small security operations centre for your home network, in one `docker compose up`.
 
-> **Work in progress.** The front door and the DNS filter work. The network watcher and the SOC assistant
-> are added one at a time; until each one is, its card on the front door says it isn't answering.
+> **Work in progress.** The front door, the DNS filter and the network watcher work. The SOC assistant comes
+> next; until then its card on the front door says it isn't answering.
 
 | Tool | What it does | Status |
 |---|---|---|
 | **Front door** | One sign-in page that opens everything else. | ✅ works |
 | **DNS filter** | AdGuard Home: blocks ads, trackers, malware and phishing domains for the whole house. | ✅ works |
-| **Network watcher** | Scans your own network on a schedule and reports what changed. | planned |
+| **Network watcher** | Scans your own network every night and tells you what changed: a new device, a newly open port. | ✅ works |
 | **SOC assistant** | Reads what the others see, plus logs you give it, and explains what matters, mapped to MITRE ATT&CK. | planned |
 
 ## What you need
@@ -27,9 +27,9 @@ cd home-soc
 docker compose up -d
 ```
 
-`setup.sh` checks the machine, writes your settings to `.env`, builds the front door, asks you to choose
-the first person's username and password, and sets up the DNS filter. Then open the address it prints (for
-example `http://192.168.1.20:8080`) and sign in.
+`setup.sh` checks the machine, writes your settings to `.env`, builds the images, asks you to choose
+the first person's username and password, sets up the DNS filter, and asks which network the watcher should
+scan. Then open the address it prints (for example `http://192.168.1.20:8080`) and sign in.
 
 Run `./setup.sh` again at any time: it keeps your `.env`, the people you've added and AdGuard's settings.
 
@@ -46,6 +46,22 @@ AdGuard's own password: the front door signs you in (the account is `ADGUARD_GAT
 **Port 53 already taken?** On Ubuntu and Debian, systemd-resolved holds it on 127.0.0.53 for the box itself.
 `setup.sh` notices and makes the DNS filter answer on the box's LAN address instead, so both keep working.
 Anything else on port 53 (Pi-hole, dnsmasq) has to be stopped first.
+
+## Watch your network
+
+The watcher scans one network, `WATCHER_SCOPE` in `.env`, every night at 03:30 (`WATCHER_SCAN_AT`). It
+checks the 100 most common ports on every address, and adds the devices that asked the DNS filter for
+addresses that day, so a phone asleep during the scan still counts. **Only scan a network you own or have
+permission to scan.**
+
+- `setup.sh` suggests the box's own subnet (like `192.168.1.0/24`). Change it with
+  `./setup.sh --scope 192.168.1.0/24`. Only private addresses are accepted (10.x, 172.16-31.x, 192.168.x),
+  at most 4096 of them; anything else is refused and the watcher doesn't scan.
+- `WATCHER_EXCLUDE` leaves out addresses inside the scope, for a device that dislikes being scanned.
+- The first scan, a minute after the watcher starts, is a quiet **baseline**: it learns what is on your
+  network. After that, every new device and every newly opened port becomes a **finding**. Open
+  **Network watcher** on the front door to see them, acknowledge them once you know what they are, or scan now.
+- Scans are plain TCP connections (`nmap -sT`): the watcher runs as an ordinary user with no extra rights.
 
 ## Ports
 
