@@ -1,0 +1,15 @@
+# For tests only (soc/tests/lab.sh): the SOC assistant looks at its sources every 5 seconds, and a fake model
+# server can be switched on with LAB_LLM_URL / LAB_LLM_MODEL.
+services:
+  soc:
+    environment:
+      SOC_POLL_SECONDS: "5"
+      SOC_LLM_URL: ${LAB_LLM_URL:-}
+      SOC_LLM_MODEL: ${LAB_LLM_MODEL:-}
+
+  model:
+    image: python:3.13-alpine
+    command: ["python", "/fake_model.py"]
+    volumes:
+      - ./soc/tests/fake_model.py:/fake_model.py:ro
+    networks: [soc]

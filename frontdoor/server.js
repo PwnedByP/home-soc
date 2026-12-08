@@ -11,6 +11,7 @@ const { adminPage, personPage, messageFor } = require('./src/pages/admin');
 const auth = require('./src/auth');
 const { createGate } = require('./src/gate');
 const { createMonitor } = require('./src/status');
+const { createEventLog } = require('./src/events');
 const { signinPage } = require('./src/pages/signin');
 const { homePage, statusPayload } = require('./src/pages/home');
 const { notFoundPage, noAccessPage, noAppsPage, unreachablePage, errorPage } = require('./src/pages/system');
@@ -38,6 +39,7 @@ function createApp({
   secret = auth.loadSecret(DATA_DIR),
   monitor,
   env = process.env,
+  events = createEventLog(env.HOMESOC_EVENTS_FILE || ''),
 } = {}) {
   const sessions = auth.createSessions({ secret });
   const limiter = auth.createLimiter();
@@ -144,8 +146,10 @@ function createApp({
     const ok = await auth.verifyPassword(password, user ? user.password : auth.DUMMY_HASH);
     if (!user || !ok) {
       limiter.fail(key);
-      // One line per failure, so the SOC assistant can read sign-in attacks from the container log.
-      console.warn(`[home-soc] sign-in failed for "${username.toLowerCase().slice(0, 32).replace(/[^a-z0-9._@-]/g, '?')}" from ${clientIp(req)}`);
+      // One line per failure in the log, and one event for the SOC assistant.
+      const typed = username.toLowerCase().slice(0, 32).replace(/[^a-z0-9._@-]/g, '?');
+      console.warn(`[home-soc] sign-in failed for "${typed}" from ${clientIp(req)}`);
+      events.append({ kind: 'signin-failed', user: typed, ip: clientIp(req) });
       return send(res, 401, signinPage({ username, error: limiter.blocked(key) ? 'throttled' : 'wrong', next, site }));
     }
     limiter.clear(key);

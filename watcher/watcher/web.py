@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hmac
 import html
+import json
 import logging
 import re
 import time
@@ -197,6 +198,15 @@ def make_handler(watcher, scheduler, clock=time.time):
             viewer = self._gate()
             if viewer is None:
                 return None
+            if path == '/api/findings':
+                # For the SOC assistant, which sends the same key as the gate.
+                query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                try:
+                    after = max(0, int(query.get('after', ['0'])[0]))
+                except ValueError:
+                    after = 0
+                rows = watcher.store.findings_after(after)
+                return self._send(200, json.dumps({'findings': rows}), 'application/json')
             if path != '/':
                 return self._message(404, 'Not found', 'There is nothing at this address.')
             return self._send(200, render(watcher, scheduler, viewer, clock()))

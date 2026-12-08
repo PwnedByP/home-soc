@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Home SOC setup: checks this box, writes .env, builds the front door and creates the first person.
+# Home SOC setup: checks this box, writes .env, builds everything and creates the first person.
 # Safe to run again: it keeps an existing .env and the people already added.
 #
 #   ./setup.sh                       asks before anything it can't work out
@@ -195,8 +195,8 @@ else
 fi
 
 echo
-echo "Building the front door and the network watcher"
-docker compose build --quiet frontdoor watcher
+echo "Building the front door, the network watcher and the SOC assistant"
+docker compose build --quiet frontdoor watcher soc
 ok "built"
 
 echo
@@ -253,6 +253,36 @@ if [ -n "$SCOPE" ]; then
 else
   set_env WATCHER_SCOPE ""
   warn "no network to watch yet, so the watcher stays idle. Choose one with: ./setup.sh --scope 192.168.1.0/24"
+fi
+
+echo
+echo "SOC assistant"
+if [ -z "$(get_env SOC_GATE_KEY)" ]; then
+  set_env SOC_GATE_KEY "$(random_key)"
+  ok "made the key the front door uses to reach the SOC assistant (in .env)"
+fi
+mkdir -p soc-inbox
+ok "drop log files in $(pwd)/soc-inbox for it to read"
+# A model is optional. Asked once, when .env is new; after that, edit SOC_LLM_URL and SOC_LLM_MODEL in .env.
+if [ "$created" = 1 ] && [ "$YES" = 0 ] && [ -t 0 ] && [ -z "$(get_env SOC_LLM_URL)" ]; then
+  echo "  A language model can explain each incident in plain words. Without one, the rules still find incidents"
+  echo "  and map them to ATT&CK. For Ollama on this machine: http://host.docker.internal:11434/v1"
+  ask "Model server address (empty: no model)" ""
+  if [ -n "$REPLY" ]; then
+    llm_url="$REPLY"
+    ask "Model name (for example qwen2.5:3b)" ""
+    set_env SOC_LLM_URL "$llm_url"
+    set_env SOC_LLM_MODEL "$REPLY"
+  fi
+fi
+if [ -n "$(get_env SOC_LLM_URL)" ]; then
+  if answer="$(docker compose run --rm --no-deps -T soc python -m soc check-model 2>/dev/null)"; then
+    ok "${answer#OK: }"
+  else
+    warn "the model didn't answer: ${answer#The model did not answer: }. The SOC assistant works without it; fix SOC_LLM_URL / SOC_LLM_MODEL in .env when you can."
+  fi
+else
+  ok "no model: incidents come from the rules, with ATT&CK techniques (add one any time in .env)"
 fi
 
 dns_where="$(get_env HOMESOC_DNS_BIND)"

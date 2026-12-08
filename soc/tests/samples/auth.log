@@ -1,0 +1,26 @@
+Dec  8 03:11:58 web1 CRON[2211]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Dec  8 03:12:01 web1 sshd[3100]: Failed password for root from 203.0.113.50 port 40000 ssh2
+Dec  8 03:12:03 web1 sshd[3101]: Invalid user admin from 203.0.113.50 port 40001
+Dec  8 03:12:03 web1 sshd[3101]: Failed password for invalid user admin from 203.0.113.50 port 40001 ssh2
+Dec  8 03:12:05 web1 sshd[3102]: Failed password for root from 203.0.113.50 port 40002 ssh2
+Dec  8 03:12:07 web1 sshd[3103]: Invalid user ubuntu from 203.0.113.50 port 40003
+Dec  8 03:12:07 web1 sshd[3103]: Failed password for invalid user ubuntu from 203.0.113.50 port 40003 ssh2
+Dec  8 03:12:09 web1 sshd[3104]: Failed password for root from 203.0.113.50 port 40004 ssh2
+Dec  8 03:12:11 web1 sshd[3105]: Invalid user test from 203.0.113.50 port 40005
+Dec  8 03:12:11 web1 sshd[3105]: Failed password for invalid user test from 203.0.113.50 port 40005 ssh2
+Dec  8 03:12:13 web1 sshd[3106]: Failed password for root from 203.0.113.50 port 40006 ssh2
+Dec  8 03:12:15 web1 sshd[3107]: Invalid user admin from 203.0.113.50 port 40007
+Dec  8 03:12:15 web1 sshd[3107]: Failed password for invalid user admin from 203.0.113.50 port 40007 ssh2
+Dec  8 03:12:17 web1 sshd[3108]: Invalid user pi from 203.0.113.50 port 40008
+Dec  8 03:12:17 web1 sshd[3108]: Failed password for invalid user pi from 203.0.113.50 port 40008 ssh2
+Dec  8 03:12:19 web1 sshd[3109]: Failed password for root from 203.0.113.50 port 40009 ssh2
+Dec  8 03:12:21 web1 sshd[3110]: Invalid user oracle from 203.0.113.50 port 40010
+Dec  8 03:12:21 web1 sshd[3110]: Failed password for invalid user oracle from 203.0.113.50 port 40010 ssh2
+Dec  8 03:12:23 web1 sshd[3111]: Failed password for root from 203.0.113.50 port 40011 ssh2
+Dec  8 03:12:25 web1 sshd[3112]: Invalid user admin from 203.0.113.50 port 40012
+Dec  8 03:12:25 web1 sshd[3112]: Failed password for invalid user admin from 203.0.113.50 port 40012 ssh2
+Dec  8 03:12:27 web1 sshd[3113]: Failed password for root from 203.0.113.50 port 40013 ssh2
+Dec  8 03:12:29 web1 sshd[3114]: Invalid user git from 203.0.113.50 port 40014
+Dec  8 03:12:29 web1 sshd[3114]: Failed password for invalid user git from 203.0.113.50 port 40014 ssh2
+Dec  8 03:20:44 web1 sshd[3300]: Accepted publickey for sam from 192.168.1.10 port 51022 ssh2: ED25519 SHA256:x
+Dec  8 03:20:44 web1 sshd[3300]: pam_unix(sshd:session): session opened for user sam(uid=1000) by (uid=0)
