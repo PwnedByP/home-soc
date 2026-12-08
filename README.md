@@ -2,19 +2,17 @@
 
 A small security operations centre for your home network, in one `docker compose up`.
 
-> **Work in progress.** All four tools work; the first tagged release comes next.
-
-| Tool | What it does | Status |
-|---|---|---|
-| **Front door** | One sign-in page that opens everything else. | ✅ works |
-| **DNS filter** | AdGuard Home: blocks ads, trackers, malware and phishing domains for the whole house. | ✅ works |
-| **Network watcher** | Scans your own network every night and tells you what changed: a new device, a newly open port. | ✅ works |
-| **SOC assistant** | Reads what the others see, plus logs you give it, and explains what matters, mapped to MITRE ATT&CK. | ✅ works |
+| Tool | What it does |
+|---|---|
+| **Front door** | One sign-in page that opens everything else. |
+| **DNS filter** | AdGuard Home: blocks ads, trackers, malware and phishing domains for the whole house. |
+| **Network watcher** | Scans your own network every night and tells you what changed: a new device, a newly open port. |
+| **SOC assistant** | Reads what the others see, plus logs you give it, and explains what matters, mapped to MITRE ATT&CK. |
 
 ## What you need
 
-- A small Linux machine that stays on: a mini PC, an old laptop, a Raspberry Pi 5. 2 GB of memory is enough
-  without a local AI model.
+- A small Linux machine that stays on: a mini PC, an old laptop, a Raspberry Pi 5 (64-bit OS). 2 GB of memory is
+  enough without a local AI model.
 - [Docker Engine](https://docs.docker.com/engine/install/) with the Compose plugin.
 
 ## Install
@@ -123,6 +121,8 @@ SOC_LLM_MODEL=<the loaded model>
 ```
 
 Then `docker compose up -d`, and check it with `docker compose run --rm soc python -m soc check-model`.
+A small model on a CPU can take a minute or two per incident; if the page says the model timed out, raise
+`SOC_LLM_TIMEOUT` in `.env` (seconds, default 180).
 Ollama on Linux listens only on 127.0.0.1 by default; to let containers reach it, set
 `OLLAMA_HOST=0.0.0.0` for its service and keep port 11434 closed to the rest of the network.
 
@@ -165,6 +165,16 @@ docker compose run --rm frontdoor node scripts/user.js passwd sam
 
 Passwords are stored only as scrypt hashes, in the `frontdoor-data` Docker volume.
 
+## Update
+
+```sh
+git pull
+./setup.sh
+docker compose up -d
+```
+
+`setup.sh` rebuilds the images and keeps your settings and data; `up -d` restarts whatever changed.
+
 ## Uninstall
 
 ```sh
@@ -174,6 +184,11 @@ docker compose down -v       # stop it and delete its data
 
 Before you stop it for good, point your router and devices back at their old DNS server, or they lose
 the internet.
+
+## Security and contributing
+
+Found a security hole? Please report it privately, as [SECURITY.md](SECURITY.md) explains. To fix a bug or add a
+rule, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
