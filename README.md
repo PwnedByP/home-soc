@@ -2,13 +2,13 @@
 
 A small security operations centre for your home network, in one `docker compose up`.
 
-> **Work in progress.** Only the front door works so far. The DNS filter, the network watcher and the
-> SOC assistant are added one at a time; until each one is, its card on the front door says it isn't answering.
+> **Work in progress.** The front door and the DNS filter work. The network watcher and the SOC assistant
+> are added one at a time; until each one is, its card on the front door says it isn't answering.
 
 | Tool | What it does | Status |
 |---|---|---|
 | **Front door** | One sign-in page that opens everything else. | ✅ works |
-| **DNS filter** | AdGuard Home: blocks ads and known-bad domains for the whole house. | planned |
+| **DNS filter** | AdGuard Home: blocks ads, trackers, malware and phishing domains for the whole house. | ✅ works |
 | **Network watcher** | Scans your own network on a schedule and reports what changed. | planned |
 | **SOC assistant** | Reads what the others see, plus logs you give it, and explains what matters, mapped to MITRE ATT&CK. | planned |
 
@@ -27,11 +27,25 @@ cd home-soc
 docker compose up -d
 ```
 
-`setup.sh` checks the machine, writes your settings to `.env`, builds the front door and asks you to choose
-the first person's username and password. Then open the address it prints (for example
-`http://192.168.1.20:8080`) and sign in.
+`setup.sh` checks the machine, writes your settings to `.env`, builds the front door, asks you to choose
+the first person's username and password, and sets up the DNS filter. Then open the address it prints (for
+example `http://192.168.1.20:8080`) and sign in.
 
-Run `./setup.sh` again at any time: it keeps your `.env` and the people you've added.
+Run `./setup.sh` again at any time: it keeps your `.env`, the people you've added and AdGuard's settings.
+
+## Filter your devices
+
+Point a device's DNS server at the box's address (the one `setup.sh` prints). To cover the whole house at once,
+put that address as the DNS server in your router's DHCP settings, and give the box a fixed address there.
+
+The DNS filter starts with three blocklists: AdGuard DNS filter (ads and trackers), URLHaus (malware) and
+PhishTank/OpenPhish (phishing). It answers only devices on private networks, and keeps 30 days of query log.
+Open **DNS filter** on the front door to see what was blocked, or to change any of that. You never type
+AdGuard's own password: the front door signs you in (the account is `ADGUARD_GATE_AUTH` in `.env`).
+
+**Port 53 already taken?** On Ubuntu and Debian, systemd-resolved holds it on 127.0.0.53 for the box itself.
+`setup.sh` notices and makes the DNS filter answer on the box's LAN address instead, so both keep working.
+Anything else on port 53 (Pi-hole, dnsmasq) has to be stopped first.
 
 ## Ports
 
@@ -39,6 +53,7 @@ Only these face your network:
 
 | Port | What |
 |---|---|
+| 53 (TCP and UDP) | DNS. Set where it answers with `HOMESOC_DNS_BIND` in `.env`. |
 | 8080 | The front door. Change it with `HOMESOC_PORT` in `.env`. |
 | 8081 | DNS filter's admin page, through the front door. |
 | 8082 | Network watcher, through the front door. |
@@ -65,6 +80,9 @@ Passwords are stored only as scrypt hashes, in the `frontdoor-data` Docker volum
 docker compose down          # stop it, keep people and settings
 docker compose down -v       # stop it and delete its data
 ```
+
+Before you stop it for good, point your router and devices back at their old DNS server, or they lose
+the internet.
 
 ## Licence
 

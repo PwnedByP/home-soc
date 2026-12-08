@@ -15,7 +15,7 @@
       "name": "DNS filter",
       "group": "protect",
       "description": "AdGuard Home: blocks ads, trackers and known-bad domains for every device that uses this box for DNS.",
-      "gate": { "listen": 8081, "upstream": "http://adguard:80" }
+      "gate": { "listen": 8081, "upstream": "http://adguard:80", "basicAuthEnv": "ADGUARD_GATE_AUTH" }
     },
     {
       "id": "watcher",

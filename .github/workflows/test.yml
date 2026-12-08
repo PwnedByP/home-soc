@@ -32,9 +32,27 @@ jobs:
       - uses: actions/checkout@v5
       - run: bash -n setup.sh
       - run: docker compose config --quiet
-      # The real thing, with no questions: set up, start, and check the sign-in page answers.
-      - run: ./setup.sh --yes --admin ci --public-url http://localhost:8080
+      # The real thing, with no questions. The runner's systemd-resolved holds 127.0.0.53:53, so this also
+      # checks that setup.sh moves the DNS filter onto the runner's own address instead of failing.
+      - run: ./setup.sh --yes --admin ci --public-url http://localhost:8080 | tee setup.log
       - run: docker compose up -d --wait
       - run: curl -fsS http://localhost:8080/signin | grep -q 'Sign in to continue'
+      - name: DNS answers, and blocks an ad domain once the blocklists are in
+        run: |
+          dns="$(grep '^HOMESOC_DNS_BIND=' .env | cut -d= -f2)"
+          [ "$dns" = 0.0.0.0 ] && dns=127.0.0.1
+          echo "DNS answers on $dns"
+          dig +short +time=2 @"$dns" example.com | grep -q .
+          for i in $(seq 30); do
+            [ "$(dig +short +time=2 @"$dns" doubleclick.net)" = 0.0.0.0 ] && exit 0
+            sleep 2
+          done
+          echo "doubleclick.net was never blocked"; exit 1
+      - name: The front door signs people in to AdGuard, and refuses everyone else
+        run: |
+          password="$(sed -n 's/^Password (shown only this once.*): //p' setup.log)"
+          curl -fsS -c cookies -o /dev/null -X POST -d "username=ci&password=$password" http://localhost:8080/signin
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/control/status)" = 401
+          curl -fsS -b cookies http://localhost:8081/control/status | grep -q '"running":true'
       - if: always()
         run: docker compose logs --no-color

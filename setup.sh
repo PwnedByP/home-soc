@@ -65,6 +65,15 @@ listening() {
   ss -H -ln"$2" "sport = :$1" 2>/dev/null | head -n 1
 }
 
+# The addresses something already answers DNS on, one per line: "0.0.0.0", "127.0.0.53", "::"...
+dns_holders() {
+  command -v ss >/dev/null 2>&1 || return 0
+  { ss -H -lnu "sport = :$1"; ss -H -lnt "sport = :$1"; } 2>/dev/null | awk -v port="$1" '
+    { for (i = 1; i <= NF; i++) if ($i ~ (":" port "$")) { a = substr($i, 1, length($i) - length(port) - 1); break } }
+    { sub(/%.*/, "", a); gsub(/[][]/, "", a); if (a == "*") a = "0.0.0.0"; if (a != "") print a; a = "" }
+  ' | sort -u
+}
+
 # This box's address on the local network, without sending anything anywhere.
 lan_address() {
   local address=""
@@ -105,15 +114,6 @@ if [ -z "$running" ]; then
   ok "ports ${front_port:-8080} and 8081-8083 are free"
 fi
 
-holder="$(listening 53 tu)"
-if [ -n "$holder" ]; then
-  warn "Port 53 (DNS) is in use on this box, often by systemd-resolved. The DNS filter will need it. To free it:"
-  warn "  set DNSStubListener=no in /etc/systemd/resolved.conf, then"
-  warn "  sudo ln -sf /run/systemd/resolve/resolv.conf /etc/resolv.conf && sudo systemctl restart systemd-resolved"
-elif command -v ss >/dev/null 2>&1; then
-  ok "port 53 is free for the DNS filter"
-fi
-
 echo
 echo "Settings (.env)"
 
@@ -125,6 +125,15 @@ if [ ! -f .env ]; then
   ok "created .env from .env.example"
 else
   ok "keeping the .env you already have"
+  # A newer release may bring new settings: add the ones this .env doesn't have yet, with their defaults.
+  while IFS= read -r line; do
+    case "$line" in '' | '#'*) continue ;; esac
+    key="${line%%=*}"
+    if ! grep -q "^${key}=" .env; then
+      printf '%s\n' "$line" >>.env
+      ok "added the new setting $key"
+    fi
+  done <.env.example
 fi
 
 if [ -n "$PUBLIC_URL" ] || [ "$created" = 1 ]; then
@@ -139,6 +148,34 @@ if [ -n "$PUBLIC_URL" ] || [ "$created" = 1 ]; then
   set_env HOMESOC_PUBLIC_URL "${PUBLIC_URL%/}"
 fi
 ok "front door address: $(get_env HOMESOC_PUBLIC_URL)"
+
+# DNS. Something else answering on the DNS port stops the DNS filter from starting. The usual one is
+# systemd-resolved, which only holds 127.0.0.53 (and .54) for the box itself: then Home SOC answers on the
+# box's LAN address instead, and both work. Anything else has to be moved first.
+dns_port="$(get_env HOMESOC_DNS_PORT)"
+dns_port="${dns_port:-53}"
+dns_bind="$(get_env HOMESOC_DNS_BIND)"
+dns_bind="${dns_bind:-0.0.0.0}"
+if [ -n "$(docker compose ps --status running -q adguard 2>/dev/null || true)" ]; then
+  ok "the DNS filter is already running on ${dns_bind}:${dns_port}"
+elif ! command -v ss >/dev/null 2>&1; then
+  warn "can't check port $dns_port (no ss command); if the DNS filter won't start, something else holds it"
+else
+  holders="$(dns_holders "$dns_port")"
+  others="$(printf '%s\n' "$holders" | grep -v -E '^(127\.0\.0\.5[34])?$' || true)"
+  if [ -z "$holders" ]; then
+    ok "port $dns_port is free for the DNS filter"
+  elif [ -z "$others" ] && [ "$dns_bind" = "0.0.0.0" ]; then
+    dns_bind="$(lan_address)"
+    [ "$dns_bind" != "localhost" ] || stop "systemd-resolved holds port $dns_port and this box's LAN address can't be found. Set HOMESOC_DNS_BIND in .env to it."
+    set_env HOMESOC_DNS_BIND "$dns_bind"
+    ok "systemd-resolved keeps 127.0.0.53 for this box; the DNS filter answers on $dns_bind"
+  elif [ -z "$others" ] || { [ "$dns_bind" != "0.0.0.0" ] && ! printf '%s\n' "$holders" | grep -q -x -E "${dns_bind//./\\.}|0\.0\.0\.0|::"; }; then
+    ok "port $dns_port is free on $dns_bind for the DNS filter"
+  else
+    stop "Port $dns_port (DNS) is already in use on $(printf '%s' "$holders" | tr '\n' ' ')- another DNS server (Pi-hole, dnsmasq, bind?). Stop it, or try Home SOC beside it with HOMESOC_DNS_PORT=5353 in .env."
+  fi
+fi
 
 echo
 echo "Building the front door"
@@ -164,6 +201,21 @@ else
 fi
 
 echo
+echo "DNS filter (AdGuard Home)"
+docker compose up -d --quiet-pull adguard 2>/dev/null ||
+  stop "The DNS filter didn't start. Run: docker compose up -d adguard   to see why (often: port ${dns_port} is in use)."
+gate_auth="$(user_cmd -T frontdoor node scripts/adguard-setup.js)" || stop "AdGuard's setup didn't finish (the reason is above)."
+set_env ADGUARD_GATE_AUTH "${gate_auth#ADGUARD_GATE_AUTH=}"
+ok "AdGuard is set up; the front door signs you in to it (its account is in .env)"
+
+dns_where="$(get_env HOMESOC_DNS_BIND)"
+[ "$dns_where" = "0.0.0.0" ] && dns_where="$(lan_address)"
+
+echo
 echo "Ready. Start Home SOC with:"
 echo "  docker compose up -d"
 echo "then open $(get_env HOMESOC_PUBLIC_URL) and sign in."
+echo
+echo "To filter a device, set its DNS server to $dns_where (port $(get_env HOMESOC_DNS_PORT))."
+echo "For the whole house, put $dns_where as the DNS server in your router's DHCP settings,"
+echo "and give this box a fixed address there so it never changes."
