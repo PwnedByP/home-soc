@@ -5,15 +5,18 @@
 #   ./setup.sh                       asks before anything it can't work out
 #   ./setup.sh --yes --admin sam     no questions: defaults, and a generated password shown once
 #   ./setup.sh --public-url http://192.168.1.20:8080
+#   ./setup.sh --scope 192.168.1.0/24   the network the watcher scans (only ever scan your own)
 set -euo pipefail
 cd "$(dirname "$0")"
 
 YES=0
 ADMIN=""
 PUBLIC_URL=""
+SCOPE=""
+SCOPE_GIVEN=0
 
 usage() {
-  sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
@@ -21,6 +24,7 @@ while [ $# -gt 0 ]; do
     -y | --yes) YES=1 ;;
     --admin) ADMIN="${2:-}"; shift ;;
     --public-url) PUBLIC_URL="${2:-}"; shift ;;
+    --scope) SCOPE="${2:-}"; SCOPE_GIVEN=1; shift ;;
     -h | --help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -84,6 +88,19 @@ lan_address() {
     address="$(hostname -I 2>/dev/null | awk '{ print $1 }')"
   fi
   printf '%s' "${address:-localhost}"
+}
+
+# The LAN address with its prefix, like 192.168.1.20/24: the watcher reads it as the whole subnet.
+lan_subnet() {
+  local address
+  address="$(lan_address)"
+  [ "$address" != "localhost" ] && command -v ip >/dev/null 2>&1 || return 0
+  ip -4 -o addr show 2>/dev/null | awk -v a="$address" '{ split($4, p, "/"); if (p[1] == a) { print $4; exit } }'
+}
+
+# A random key, as hex.
+random_key() {
+  head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'
 }
 
 echo "Checking this box"
@@ -178,8 +195,8 @@ else
 fi
 
 echo
-echo "Building the front door"
-docker compose build --quiet frontdoor
+echo "Building the front door and the network watcher"
+docker compose build --quiet frontdoor watcher
 ok "built"
 
 echo
@@ -208,6 +225,36 @@ gate_auth="$(user_cmd -T frontdoor node scripts/adguard-setup.js)" || stop "AdGu
 set_env ADGUARD_GATE_AUTH "${gate_auth#ADGUARD_GATE_AUTH=}"
 ok "AdGuard is set up; the front door signs you in to it (its account is in .env)"
 
+echo
+echo "Network watcher"
+if [ -z "$(get_env WATCHER_GATE_KEY)" ]; then
+  set_env WATCHER_GATE_KEY "$(random_key)"
+  ok "made the key the front door uses to reach the watcher (in .env)"
+fi
+# The scope: which network it may scan. Asked once; kept after that unless --scope is given.
+current_scope="$(get_env WATCHER_SCOPE)"
+if [ "$SCOPE_GIVEN" = 0 ] && [ -n "$current_scope" ]; then
+  SCOPE="$current_scope"
+elif [ "$SCOPE_GIVEN" = 0 ]; then
+  if [ "$YES" = 1 ] || [ ! -t 0 ]; then
+    SCOPE=""
+  else
+    echo "  The watcher scans one network for new devices and open ports. Only scan a network you own."
+    ask "Network to watch (empty: don't scan)" "$(lan_subnet)"
+    SCOPE="$REPLY"
+  fi
+fi
+if [ -n "$SCOPE" ]; then
+  checked="$(docker compose run --rm --no-deps -T -e WATCHER_SCOPE="$SCOPE" watcher python -m watcher check-scope 2>/dev/null)" ||
+    stop "The watcher won't scan \"$SCOPE\". ${checked#Refused: } Run ./setup.sh --scope <your network> to choose again."
+  case "$checked" in OK:*) ;; *) stop "Couldn't check the watcher's scope. Run: docker compose run --rm watcher python -m watcher check-scope" ;; esac
+  set_env WATCHER_SCOPE "$SCOPE"
+  ok "the watcher scans ${checked#OK: }"
+else
+  set_env WATCHER_SCOPE ""
+  warn "no network to watch yet, so the watcher stays idle. Choose one with: ./setup.sh --scope 192.168.1.0/24"
+fi
+
 dns_where="$(get_env HOMESOC_DNS_BIND)"
 [ "$dns_where" = "0.0.0.0" ] && dns_where="$(lan_address)"
 
@@ -219,3 +266,8 @@ echo
 echo "To filter a device, set its DNS server to $dns_where (port $(get_env HOMESOC_DNS_PORT))."
 echo "For the whole house, put $dns_where as the DNS server in your router's DHCP settings,"
 echo "and give this box a fixed address there so it never changes."
+if [ -n "$(get_env WATCHER_SCOPE)" ]; then
+  echo
+  echo "The watcher's first scan, a minute after it starts, learns your network. From then on it scans"
+  echo "every day at $(get_env WATCHER_SCAN_AT) and lists new devices and newly opened ports as findings."
+fi

@@ -24,14 +24,29 @@ jobs:
       # No dependencies to install: the front door uses only Node's own modules
       - run: npm test
 
+  watcher:
+    name: Watcher tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: watcher
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13" # the version in watcher/Dockerfile
+      # No dependencies to install: the watcher uses only Python's own modules (and nmap, faked here)
+      - run: python -m unittest discover -s tests -t . -v
+
   bundle:
     name: Compose file, setup script and image
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - run: bash -n setup.sh
-      - run: docker compose config --quiet
+      - run: bash -n setup.sh && bash -n watcher/tests/lab.sh
+      - run: docker compose config --quiet && docker compose -f compose.yaml -f watcher/tests/compose.lab.yaml config --quiet
       # The real thing, with no questions. The runner's systemd-resolved holds 127.0.0.53:53, so this also
       # checks that setup.sh moves the DNS filter onto the runner's own address instead of failing.
       - run: ./setup.sh --yes --admin ci --public-url http://localhost:8080 | tee setup.log
@@ -54,5 +69,15 @@ jobs:
           curl -fsS -c cookies -o /dev/null -X POST -d "username=ci&password=$password" http://localhost:8080/signin
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/control/status)" = 401
           curl -fsS -b cookies http://localhost:8081/control/status | grep -q '"running":true'
+      - name: setup.sh refuses to point the watcher at a public network
+        run: |
+          if ./setup.sh --yes --scope 8.8.8.0/24 > refused.log 2>&1; then cat refused.log; exit 1; fi
+          cat refused.log
+          grep -q 'not a private address' refused.log
+          test -z "$(grep '^WATCHER_SCOPE=' .env | cut -d= -f2)"
+      # Only ever a throwaway Docker network of test containers, never the runner's own network.
+      - name: The watcher finds a new device and a new port on a lab network
+        run: |
+          bash watcher/tests/lab.sh ci "$(sed -n 's/^Password (shown only this once.*): //p' setup.log)"
       - if: always()
         run: docker compose logs --no-color

@@ -2,8 +2,8 @@
 #
 # Only the front door faces your network. Each tool is opened through it, on its own port:
 #   8080 the front door (sign in here)   8081 DNS filter   8082 network watcher   8083 SOC assistant
-# DNS (port 53) is the only other port. The watcher and the SOC assistant come in later releases;
-# until then their cards say they aren't answering.
+# DNS (port 53) is the only other port. The SOC assistant comes in a later release; until then its
+# card says it isn't answering.
 name: home-soc
 
 services:
@@ -17,6 +17,8 @@ services:
       HOMESOC_TRUST_PROXY: ${HOMESOC_TRUST_PROXY:-0}
       # AdGuard's own account, so the gate on 8081 signs people in to it. setup.sh writes it.
       ADGUARD_GATE_AUTH: ${ADGUARD_GATE_AUTH:-}
+      # Sent to the watcher with each request, so it knows the request came through the gate.
+      WATCHER_GATE_KEY: ${WATCHER_GATE_KEY:-}
       TZ: ${TZ:-UTC}
     ports:
       - "${HOMESOC_BIND:-0.0.0.0}:${HOMESOC_PORT:-8080}:8080"
@@ -68,6 +70,35 @@ services:
       driver: json-file
       options: { max-size: 10m, max-file: "3" }
 
+  # The network watcher. Nothing faces your network: its page is reached through the front door (8082).
+  # It scans only WATCHER_SCOPE, and only private addresses; see .env.
+  watcher:
+    build: ./watcher
+    image: home-soc/watcher:local
+    restart: unless-stopped
+    environment:
+      WATCHER_SCOPE: ${WATCHER_SCOPE:-}
+      WATCHER_EXCLUDE: ${WATCHER_EXCLUDE:-}
+      WATCHER_ALLOW_CGNAT: ${WATCHER_ALLOW_CGNAT:-0}
+      WATCHER_TOP_PORTS: ${WATCHER_TOP_PORTS:-100}
+      WATCHER_SCAN_AT: ${WATCHER_SCAN_AT:-03:30}
+      WATCHER_GATE_KEY: ${WATCHER_GATE_KEY:-}
+      # To read which devices asked the DNS filter for addresses.
+      ADGUARD_GATE_AUTH: ${ADGUARD_GATE_AUTH:-}
+      TZ: ${TZ:-UTC}
+    volumes:
+      # What it has seen: devices, open ports, findings, scans.
+      - watcher-data:/data
+    networks: [soc]
+    # Connect scans (nmap -sT) need no raw sockets, so it keeps no capabilities at all.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
 networks:
   soc: {}
 
@@ -75,3 +106,4 @@ volumes:
   frontdoor-data: {}
   adguard-conf: {}
   adguard-work: {}
+  watcher-data: {}

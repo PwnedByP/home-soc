@@ -1,0 +1,43 @@
+/* The watcher's page. Same colours as the front door, kept to one small file. */
+:root {
+  --paper: oklch(14.5% 0.022 245); --paper-2: oklch(18.5% 0.03 245); --paper-3: oklch(23% 0.036 245);
+  --ink: oklch(95% 0.02 240); --ink-2: oklch(84% 0.03 240); --muted: oklch(70% 0.04 240); --rule: oklch(32% 0.04 240);
+  --accent: oklch(82% 0.11 215); --accent-hover: oklch(89% 0.08 215); --accent-ink: oklch(18% 0.03 245); --focus: oklch(86% 0.12 215);
+  --signal: oklch(82% 0.13 78); --down: oklch(72% 0.17 25);
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header, main { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; padding-top: 32px; }
+h1 { font-size: 1.728rem; font-weight: 600; margin: 0; }
+h2 { font-size: 1.2rem; font-weight: 600; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+.who, .when, .quiet { color: var(--muted); }
+.who { margin: 0; font-size: 0.875rem; }
+section { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 6px; padding: 20px 24px; margin: 24px 0; }
+p { margin: 0 0 8px; }
+code, .ip { font-family: var(--mono); font-size: 0.875rem; }
+.count { font-size: 0.75rem; font-weight: 600; background: var(--paper-3); border: 1px solid var(--rule); border-radius: 999px; padding: 0 8px; }
+.bad { color: var(--down); }
+.warn, .running { color: var(--signal); }
+button { font: inherit; font-weight: 600; cursor: pointer; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 4px; padding: 8px 16px; min-height: 40px; }
+button:hover { background: var(--accent-hover); }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.findings { list-style: none; margin: 0; padding: 0; }
+.findings li { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--rule); }
+.findings li:first-child { border-top: 0; }
+.findings p { margin: 4px 0 0; color: var(--ink-2); }
+.findings form { flex: none; }
+.findings button { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.findings button:hover { background: var(--paper-3); }
+.kind { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--signal); margin-right: 6px; }
+.done .kind { color: var(--muted); }
+details { margin-top: 12px; }
+summary { cursor: pointer; color: var(--muted); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+th, td { text-align: left; padding: 8px 12px 8px 0; border-top: 1px solid var(--rule); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; border-top: 0; }
+@media (max-width: 600px) { .findings li { flex-direction: column; } section { padding: 16px; } }
