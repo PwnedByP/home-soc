@@ -8,7 +8,7 @@ import shutil
 import tempfile
 import threading
 import unittest
-from datetime import datetime
+from datetime import datetime, timezone
 
 from soc import attack, events, llm, notify, rules
 from soc.engine import Config, Engine, tool_url
@@ -164,14 +164,15 @@ class SourceTests(Base):
         return AdguardSource('http://adguard', 'homesoc:pw', ['zip', 'top'], spike_min=50, get=get)
 
     def test_dns_blocks_rare_tlds_and_cursor(self):
-        t = '2026-12-08T10:59:0{}Z'
+        def stamp(s):  # about a minute before NOW, whatever the machine's time zone
+            return datetime.fromtimestamp(NOW - 60 + s, timezone.utc).isoformat().replace('+00:00', 'Z')
         entries = [
-            {'time': t.format(5), 'client': '192.168.1.23', 'question': {'name': 'login-paypa1.example.'}, 'reason': 'FilteredBlackList', 'rules': [{'filter_list_id': 30, 'text': '||login-paypa1.example^'}]},
-            {'time': t.format(4), 'client': '192.168.1.24', 'question': {'name': 'dl.bad.example'}, 'reason': 'FilteredBlackList', 'rules': [{'filter_list_id': 11, 'text': '||bad.example^'}]},
-            {'time': t.format(3), 'client': '192.168.1.25', 'question': {'name': 'ads.example'}, 'reason': 'FilteredBlackList', 'rules': [{'filter_list_id': 1}]},
-            {'time': t.format(2), 'client': '192.168.1.26', 'question': {'name': 'a.zip'}, 'reason': 'NotFilteredNotFound'},
-            {'time': t.format(1), 'client': '192.168.1.26', 'question': {'name': 'b.top'}, 'reason': 'NotFilteredNotFound'},
-            {'time': t.format(0), 'client': '192.168.1.26', 'question': {'name': 'c.top'}, 'reason': 'NotFilteredNotFound'},
+            {'time': stamp(5), 'client': '192.168.1.23', 'question': {'name': 'login-paypa1.example.'}, 'reason': 'FilteredBlackList', 'rules': [{'filter_list_id': 30, 'text': '||login-paypa1.example^'}]},
+            {'time': stamp(4), 'client': '192.168.1.24', 'question': {'name': 'dl.bad.example'}, 'reason': 'FilteredBlackList', 'rules': [{'filter_list_id': 11, 'text': '||bad.example^'}]},
+            {'time': stamp(3), 'client': '192.168.1.25', 'question': {'name': 'ads.example'}, 'reason': 'FilteredBlackList', 'rules': [{'filter_list_id': 1}]},
+            {'time': stamp(2), 'client': '192.168.1.26', 'question': {'name': 'a.zip'}, 'reason': 'NotFilteredNotFound'},
+            {'time': stamp(1), 'client': '192.168.1.26', 'question': {'name': 'b.top'}, 'reason': 'NotFilteredNotFound'},
+            {'time': stamp(0), 'client': '192.168.1.26', 'question': {'name': 'c.top'}, 'reason': 'NotFilteredNotFound'},
         ]
         self.engine.sources = [self.adguard(entries)]
         created = [self.store.incident(i) for i in self.engine.cycle()]
