@@ -2,7 +2,8 @@
 #
 # Only the front door faces your network. Each tool is opened through it, on its own port:
 #   8080 the front door (sign in here)   8081 DNS filter   8082 network watcher   8083 SOC assistant
-# The tools themselves are joined in later releases; until then their cards say they aren't answering.
+# DNS (port 53) is the only other port. The watcher and the SOC assistant come in later releases;
+# until then their cards say they aren't answering.
 name: home-soc
 
 services:
@@ -14,6 +15,8 @@ services:
       HOMESOC_PUBLIC_URL: ${HOMESOC_PUBLIC_URL:-http://localhost:8080}
       HOMESOC_SECURE_COOKIES: ${HOMESOC_SECURE_COOKIES:-0}
       HOMESOC_TRUST_PROXY: ${HOMESOC_TRUST_PROXY:-0}
+      # AdGuard's own account, so the gate on 8081 signs people in to it. setup.sh writes it.
+      ADGUARD_GATE_AUTH: ${ADGUARD_GATE_AUTH:-}
       TZ: ${TZ:-UTC}
     ports:
       - "${HOMESOC_BIND:-0.0.0.0}:${HOMESOC_PORT:-8080}:8080"
@@ -33,8 +36,42 @@ services:
       driver: json-file
       options: { max-size: 10m, max-file: "3" }
 
+  # The DNS filter. Only DNS faces your network; its admin page is reached through the front door (8081).
+  adguard:
+    image: adguard/adguardhome:v1.0.2
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-UTC}
+    ports:
+      - "${HOMESOC_DNS_BIND:-0.0.0.0}:${HOMESOC_DNS_PORT:-53}:53/udp"
+      - "${HOMESOC_DNS_BIND:-0.0.0.0}:${HOMESOC_DNS_PORT:-53}:53/tcp"
+    volumes:
+      # Settings and its account (conf), the query log and blocklists (work).
+      - adguard-conf:/opt/adguardhome/conf
+      - adguard-work:/opt/adguardhome/work
+    networks: [soc]
+    # AdGuard insists on root for its first start, so instead it keeps only what it uses:
+    # binding port 53, and managing its own files. Everything else is dropped.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE, CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      # The admin page once set up, or the setup wizard before setup.sh has run.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/login.html || wget -q -O /dev/null http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
 networks:
   soc: {}
 
 volumes:
   frontdoor-data: {}
+  adguard-conf: {}
+  adguard-work: {}
