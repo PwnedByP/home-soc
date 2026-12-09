@@ -305,6 +305,9 @@ class NotifyTests(unittest.TestCase):
     def test_tool_url(self):
         self.assertEqual(tool_url('http://192.168.1.20:8080', 8083), 'http://192.168.1.20:8083/')
         self.assertEqual(tool_url('', 8083), '')
+        env = {'HOMESOC_PUBLIC_URL': 'http://box:8460'}
+        self.assertEqual(Config.from_env(env).public_url, 'http://box:8083/')
+        self.assertEqual(Config.from_env({**env, 'HOMESOC_SOC_PORT': '8463'}).public_url, 'http://box:8463/')
 
 
 class WebTests(Base):

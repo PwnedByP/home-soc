@@ -2,6 +2,7 @@
 #
 # Only the front door faces your network. Each tool is opened through it, on its own port:
 #   8080 the front door (sign in here)   8081 DNS filter   8082 network watcher   8083 SOC assistant
+# (change them with HOMESOC_PORT, HOMESOC_DNS_FILTER_PORT, HOMESOC_WATCHER_PORT, HOMESOC_SOC_PORT in .env).
 # DNS (port 53) is the only other port.
 name: home-soc
 
@@ -19,12 +20,16 @@ services:
       # Sent to the watcher with each request, so it knows the request came through the gate.
       WATCHER_GATE_KEY: ${WATCHER_GATE_KEY:-}
       SOC_GATE_KEY: ${SOC_GATE_KEY:-}
+      # The ports people open for each tool, so the front door's links point at them.
+      HOMESOC_DNS_FILTER_PORT: ${HOMESOC_DNS_FILTER_PORT:-8081}
+      HOMESOC_WATCHER_PORT: ${HOMESOC_WATCHER_PORT:-8082}
+      HOMESOC_SOC_PORT: ${HOMESOC_SOC_PORT:-8083}
       TZ: ${TZ:-UTC}
     ports:
       - "${HOMESOC_BIND:-0.0.0.0}:${HOMESOC_PORT:-8080}:8080"
-      - "${HOMESOC_BIND:-0.0.0.0}:8081:8081"
-      - "${HOMESOC_BIND:-0.0.0.0}:8082:8082"
-      - "${HOMESOC_BIND:-0.0.0.0}:8083:8083"
+      - "${HOMESOC_BIND:-0.0.0.0}:${HOMESOC_DNS_FILTER_PORT:-8081}:8081"
+      - "${HOMESOC_BIND:-0.0.0.0}:${HOMESOC_WATCHER_PORT:-8082}:8082"
+      - "${HOMESOC_BIND:-0.0.0.0}:${HOMESOC_SOC_PORT:-8083}:8083"
     volumes:
       # People (password hashes only) and the secret that signs sign-in cookies.
       - frontdoor-data:/app/data
@@ -113,6 +118,7 @@ services:
       WATCHER_GATE_KEY: ${WATCHER_GATE_KEY:-}
       ADGUARD_GATE_AUTH: ${ADGUARD_GATE_AUTH:-}
       HOMESOC_PUBLIC_URL: ${HOMESOC_PUBLIC_URL:-http://localhost:8080}
+      HOMESOC_SOC_PORT: ${HOMESOC_SOC_PORT:-8083}
       SOC_LLM_URL: ${SOC_LLM_URL:-}
       SOC_LLM_MODEL: ${SOC_LLM_MODEL:-}
       SOC_LLM_KEY: ${SOC_LLM_KEY:-}

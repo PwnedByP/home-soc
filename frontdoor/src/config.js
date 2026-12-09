@@ -27,8 +27,9 @@ function webAddress(value) {
  * A tool reached through the front door: { listen: port the gate answers on, upstream: where the tool really answers }.
  * basicAuthEnv names an environment variable holding "username:password" for a tool with its own password prompt;
  * keyEnv names one holding a key sent as X-HomeSOC-Gate-Key, so a tool that trusts X-HomeSOC-User can tell the gate apart.
+ * publicPortEnv names one holding the port people open, when Docker publishes the gate on another port than it listens on.
  */
-function gateFor(app) {
+function gateFor(app, env) {
   if (!app.gate) return null;
   const listen = Number(app.gate.listen);
   if (!Number.isInteger(listen) || listen < 1024 || listen > 65535) throw new Error(`apps.json: app "${app.id}" has a gate port that is not a number from 1024 to 65535.`);
@@ -38,7 +39,15 @@ function gateFor(app) {
   if (basicAuthEnv && !ENV_NAME.test(basicAuthEnv)) throw new Error(`apps.json: app "${app.id}" gate basicAuthEnv must be a variable name like "ADGUARD_GATE_AUTH".`);
   const keyEnv = app.gate.keyEnv ? String(app.gate.keyEnv) : '';
   if (keyEnv && !ENV_NAME.test(keyEnv)) throw new Error(`apps.json: app "${app.id}" gate keyEnv must be a variable name like "SOC_GATE_KEY".`);
-  return { listen, upstream, basicAuthEnv, keyEnv };
+  const publicPortEnv = app.gate.publicPortEnv ? String(app.gate.publicPortEnv) : '';
+  if (publicPortEnv && !ENV_NAME.test(publicPortEnv)) throw new Error(`apps.json: app "${app.id}" gate publicPortEnv must be a variable name like "HOMESOC_SOC_PORT".`);
+  let publicPort = listen;
+  const chosen = publicPortEnv ? String(env[publicPortEnv] || '').trim() : '';
+  if (chosen) {
+    publicPort = Number(chosen);
+    if (!Number.isInteger(publicPort) || publicPort < 1 || publicPort > 65535) throw new Error(`${publicPortEnv} in .env must be a port number, not "${chosen}".`);
+  }
+  return { listen, publicPort, upstream, basicAuthEnv, keyEnv };
 }
 
 /** The address people open for a gated tool: the front door's own address, on the gate's port. */
@@ -61,8 +70,8 @@ function normaliseApps(raw, env = process.env) {
     if (seen.has(app.id)) throw new Error(`apps.json: the app id "${app.id}" is used twice.`);
     if (!groupIds.has(app.group)) throw new Error(`apps.json: app "${app.id}" names the group "${app.group}", which is not in "groups".`);
     seen.add(app.id);
-    const gate = gateFor(app);
-    const url = webAddress(app.url) || (gate ? gateUrl(publicUrl, gate.listen) : '');
+    const gate = gateFor(app, env);
+    const url = webAddress(app.url) || (gate ? gateUrl(publicUrl, gate.publicPort) : '');
     return {
       id: app.id,
       name: String(app.name || app.id),
