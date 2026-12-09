@@ -161,7 +161,10 @@ else
   done <.env.example
 fi
 
-if [ -n "$PUBLIC_URL" ] || [ "$created" = 1 ]; then
+# Ask for the address on a new .env, and on one copied from .env.example by hand that still holds its placeholder.
+placeholder="$(awk 'index($0, "HOMESOC_PUBLIC_URL=") == 1 { v = substr($0, 20); sub(/\r$/, "", v); print v; exit }' .env.example)"
+current="$(get_env HOMESOC_PUBLIC_URL)"
+if [ -n "$PUBLIC_URL" ] || [ "$created" = 1 ] || [ -z "$current" ] || [ "$current" = "$placeholder" ]; then
   if [ -z "$PUBLIC_URL" ]; then
     ask "Address people will type to reach Home SOC" "http://$(lan_address):$(get_env HOMESOC_PORT)"
     PUBLIC_URL="$REPLY"
