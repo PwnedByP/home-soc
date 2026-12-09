@@ -347,6 +347,12 @@ test('the admin page: an admin adds and removes people; nobody else can', async 
   assert.ok(guest);
   assert.equal((await post('/admin/add', guest, [['username', 'sneaky'], ['password', 'x']])).status, 403);
   assert.equal((await post('/admin/add', owner, [['username', 'x'], ['password', 'y']], { 'sec-fetch-site': 'same-site' })).status, 403);
+  // Plain http:// on a LAN address: no Sec-Fetch-Site, only Origin, which the page's referrer policy must leave real.
+  assert.equal((await fetch(base + '/signin')).headers.get('referrer-policy'), 'same-origin');
+  const signInFrom = (origin) => post('/signin', '', [['username', 'owner'], ['password', 'a long test password']], { origin });
+  assert.equal((await signInFrom(base)).status, 303);
+  assert.equal((await signInFrom('null')).status, 403);
+  assert.equal((await signInFrom('http://elsewhere.example')).status, 403);
   assert.equal((await post('/admin/add', owner, [['username', 'ghost'], ['password', 'y'], ['app', 'nope']])).status, 400);
   assert.match(await (await fetch(base + '/admin', { headers: { cookie: owner } })).text(), /signs in once at Home SOC/);
 
