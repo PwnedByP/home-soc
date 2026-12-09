@@ -28,7 +28,10 @@ const SECURITY_HEADERS = {
   'X-Robots-Tag': 'noindex, nofollow',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
-  'Referrer-Policy': 'no-referrer',
+  // Not no-referrer: over plain http:// on a LAN address browsers send no Sec-Fetch-Site, and with no-referrer
+  // every form post says "Origin: null", so sameOrigin() would refuse the site's own sign-in form.
+  // same-origin still sends nothing to other sites.
+  'Referrer-Policy': 'same-origin',
 };
 
 function createApp({
