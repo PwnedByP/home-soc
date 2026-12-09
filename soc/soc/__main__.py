@@ -1,27 +1,44 @@
-"""python -m soc [serve | once | check-model]"""
+"""python -m soc [serve | once | check-model | export [--days N] [--evidence]]"""
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import signal
 import sys
 import threading
 
-from . import llm
+from . import export, llm
 from .engine import Config, Engine
 from .store import Store
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog='python -m soc', description='Home SOC assistant.')
-    parser.add_argument('command', nargs='?', default='serve', choices=['serve', 'once', 'check-model'],
+    parser.add_argument('command', nargs='?', default='serve', choices=['serve', 'once', 'check-model', 'export'],
                         help='serve the pages and watch the sources (default); one pass over the sources and the model queue; '
-                             'or ask the model one test question')
+                             'ask the model one test question; or print incidents and sources as JSON')
+    parser.add_argument('--days', type=int, default=7, help='export: also list incidents closed in the last N days (default 7)')
+    parser.add_argument('--evidence', action='store_true', help='export: add up to 20 evidence events to each incident')
     args = parser.parse_args(argv)
+    config = Config.from_env()
+
+    if args.command == 'export':
+        if not 0 <= args.days <= 365:
+            parser.error('--days must be between 0 and 365')
+        try:
+            data = export.build(os.path.join(config.data_dir, 'soc.db'), days=args.days, evidence=args.evidence,
+                                public_url=config.public_url)
+        except export.ExportError as error:
+            print(error, file=sys.stderr)
+            return 1
+        json.dump(data, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write('\n')
+        return 0
+
     logging.basicConfig(level=os.environ.get('SOC_LOG_LEVEL', 'INFO').upper(), format='%(asctime)s [soc] %(message)s',
                         datefmt='%Y-%m-%d %H:%M:%S', stream=sys.stdout)
-    config = Config.from_env()
 
     if args.command == 'check-model':
         if not config.model.configured:
