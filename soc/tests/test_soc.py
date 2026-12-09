@@ -1,7 +1,9 @@
 """Unit tests. Run from soc/: python -m unittest discover -s tests -t ."""
 from __future__ import annotations
 
+import contextlib
 import http.client
+import io
 import json
 import os
 import shutil
@@ -9,8 +11,10 @@ import tempfile
 import threading
 import unittest
 from datetime import datetime, timezone
+from unittest import mock
 
-from soc import attack, events, llm, notify, rules
+from soc import __main__ as soc_main
+from soc import attack, events, export, llm, notify, rules
 from soc.engine import Config, Engine, tool_url
 from soc.sources import AdguardSource, FileSource, FrontdoorSource, SourceError, WatcherSource
 from soc.store import Store
@@ -363,6 +367,66 @@ class WebTests(Base):
         self.assertTrue(saved.endswith('-auth.log'))
         self.engine.sources = [FileSource([os.path.join(self.dir, 'uploads')])]
         self.assertEqual(len(self.engine.cycle()), 1)
+
+
+class ExportTests(Base):
+    def found(self, key, severity, title):
+        return rules.Found('new-port', key, title, severity, f'{title}.', NOW - 600, NOW - 60, [], [])
+
+    def test_open_incidents_worst_first_then_recently_closed(self):
+        low, _ = self.store.upsert_incident(self.found('a', 'low', 'New open port on 192.168.1.5: 8000/tcp'), now=NOW)
+        high, _ = self.store.upsert_incident(self.found('b', 'high', 'Remote desktop opened on 192.168.1.6'), now=NOW)
+        recent, _ = self.store.upsert_incident(self.found('c', 'medium', 'Checked yesterday'), now=NOW)
+        old, _ = self.store.upsert_incident(self.found('d', 'high', 'Checked last month'), now=NOW)
+        self.store.set_status(recent, 'acknowledged', 'Sam', now=NOW - 86400)
+        self.store.set_status(old, 'false-positive', 'Sam', now=NOW - 30 * 86400)
+        self.store.source_ok('watcher', events=3, now=NOW)
+
+        data = export.build(os.path.join(self.dir, 'soc.db'), public_url='http://box:8083/', now=NOW)
+        self.assertEqual(data['version'], 1)
+        self.assertEqual([i['id'] for i in data['incidents']], [high, low, recent])
+        first = data['incidents'][0]
+        self.assertEqual((first['title'], first['severity'], first['status']), ('Remote desktop opened on 192.168.1.6', 'high', 'open'))
+        self.assertEqual(first['url'], f'http://box:8083/incidents/{high}')
+        self.assertTrue(first['last_seen'].endswith('Z'))
+        self.assertIsNone(first['explanation'])
+        self.assertNotIn('evidence', first)
+        self.assertEqual(data['counts'], {'by_status': {'open': 2, 'acknowledged': 1, 'false-positive': 1},
+                                          'open_by_severity': {'high': 1, 'low': 1}})
+        self.assertEqual(data['sources'][0]['name'], 'watcher')
+        self.assertEqual(data['sources'][0]['events'], 3)
+        self.assertEqual(len(export.build(os.path.join(self.dir, 'soc.db'), days=0, now=NOW)['incidents']), 2)
+
+    def test_evidence_only_when_asked_and_nothing_is_written(self):
+        self.drop('evil.log', ''.join(f'Dec  8 03:12:{s:02d} h sshd[1]: Failed password for invalid user <script>x</script> from 192.0.2.9 port 1 ssh2\n' for s in range(10)))
+        [incident_id] = self.engine.cycle()
+        path = os.path.join(self.dir, 'soc.db')
+        before = self.store.incident(incident_id)
+
+        data = export.build(path, evidence=True, now=NOW)
+        [item] = data['incidents']
+        self.assertEqual(item['id'], incident_id)
+        self.assertEqual(len(item['evidence']), 10)
+        self.assertEqual(item['evidence'][0]['user'], '<script>x</script>')
+        self.assertEqual(item['evidence'][0]['src_ip'], '192.0.2.9')
+        self.assertNotIn('raw', item['evidence'][0])
+        self.assertEqual(self.store.incident(incident_id), before)
+        with self.assertRaises(export.ExportError):
+            export.build(os.path.join(self.dir, 'missing.db'))
+
+    def test_command_prints_json(self):
+        self.store.upsert_incident(self.found('a', 'low', 'New open port'), now=NOW)
+        out = io.StringIO()
+        env = {'SOC_DATA_DIR': self.dir, 'HOMESOC_PUBLIC_URL': 'http://box:8080'}
+        with mock.patch.dict(os.environ, env), contextlib.redirect_stdout(out):
+            self.assertEqual(soc_main.main(['export', '--days', '0']), 0)
+        data = json.loads(out.getvalue())
+        self.assertEqual([i['title'] for i in data['incidents']], ['New open port'])
+        self.assertEqual(data['incidents'][0]['url'], 'http://box:8083/incidents/1')
+        with mock.patch.dict(os.environ, {'SOC_DATA_DIR': os.path.join(self.dir, 'nothing')}), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(soc_main.main(['export']), 1)
+        self.assertIn('No database', err.getvalue())
 
 
 if __name__ == '__main__':

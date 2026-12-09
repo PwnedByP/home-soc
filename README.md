@@ -138,6 +138,23 @@ To hear about incidents on your phone, set `SOC_NTFY_URL` to an [ntfy](https://n
 or `SOC_WEBHOOK_URL` to anything that takes a JSON POST. `SOC_NOTIFY_MIN` sets the lowest severity sent
 (default `medium`). Only the title, severity and a link go out, never the evidence.
 
+### Use the data elsewhere
+
+`python -m soc export` prints the SOC assistant's state as JSON, for a dashboard, a script or another tool:
+
+```sh
+docker compose exec soc python -m soc export > incidents.json
+```
+
+You get each source's health, counts by status and severity, and the incidents: every open one, worst first,
+then the ones closed in the last 7 days (`--days N` to change that). Each incident has its title, severity,
+status, ATT&CK techniques, event count, first and last time seen (UTC), the rules' summary, the model's
+explanation when there is one, and a link to its page. The evidence (the log lines and DNS queries behind it)
+is left out unless you add `--evidence`, which includes up to 20 events per incident. The export only reads:
+the running SOC assistant is not disturbed, and nothing changes. Treat titles and evidence as untrusted text:
+they come from your logs and DNS traffic, which anyone on the network can shape. The `version` field goes up
+if the format ever changes in a way that breaks readers.
+
 ## Ports
 
 Only these face your network:
